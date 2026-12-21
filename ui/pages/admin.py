@@ -8,6 +8,7 @@ import streamlit as st
 from config import KNOWN_CERTIFICATIONS, KNOWN_SKILLS
 from services.personal import STATES, rows, valid_url
 from ui.components import empty_state, style_plotly
+from ui.dashboard import banner, tiles
 from ui.pages.auth import finish, users
 from ui.pages.candidate import title
 
@@ -15,9 +16,14 @@ S = st.session_state
 
 
 def admin(db, c, catalog, items, today):
-    page = st.radio(
-        "ניהול", ["מקורות", "משתמשים", "מדדים ומשוב", "שיבוץ קבוצתי"], horizontal=True
-    )
+    banner("ניהול המערכת", "בקרת תקנים, הרשאות ומדדי שימוש")
+    with st.container(key="admin_menu"):
+        page = st.radio(
+            "ניהול",
+            ["מקורות", "משתמשים", "מדדים ומשוב", "שיבוץ קבוצתי"],
+            horizontal=True,
+            label_visibility="collapsed",
+        )
     if page == "שיבוץ קבוצתי":
         return "staff"
     if page == "משתמשים":
@@ -59,10 +65,34 @@ def admin(db, c, catalog, items, today):
             FROM mm_tracking JOIN mm_users ON id=uid WHERE real_account=1 AND kind='candidate'""",
             )[0]
         )
-        for i, (key, value) in enumerate(stats.items()):
-            if i % 3 == 0:
-                cols = st.columns(3)
-            cols[i % 3].metric(key, value)
+        st.subheader("פעילות מועמדים", anchor=False)
+        tiles(
+            [
+                (k, stats[k], icon)
+                for k, icon in zip(
+                    ["נרשמו", "פעילים ביום", "פעילים בשבוע", "פעילים בחודש"],
+                    ["users", "pulse", "calendar", "chart"],
+                )
+            ]
+        )
+        st.subheader("מהחיפוש להגשת מועמדות", anchor=False)
+        tiles(
+            [
+                ("תקנים מאומתים", stats["מאומתות"], "check"),
+                ("בדיקות התאמה", stats["בדיקות"], "star"),
+                ("שמירות", stats["שמורות"], "save"),
+                ("מועמדויות", stats["מועמדויות"], "bag"),
+            ]
+        )
+        tiles(
+            [
+                (k, stats[k], icon)
+                for k, icon in [
+                    ("חזרו ביום מאוחר יותר", "pulse"),
+                    ("ביקורים פעילים למשתמש", "clock"),
+                ]
+            ]
+        )
         st.caption(
             "פעילות כוללת שמירת פרופיל, בדיקת התאמה, עדכון מעקב או משוב. ביקור נספר פעם אחת לכל כניסה עם פעולה."
         )

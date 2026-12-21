@@ -52,12 +52,13 @@ def test_local_repository_and_isolation():
         assert len(rows(first.cursor(), "SELECT * FROM mm_users")) == 9
 
 
-def test_offline_fallback():
+def test_offline_no_fallback():
     from streamlit.testing.v1 import AppTest
 
     with patch("ui.router.initialize", side_effect=OSError("offline")):
         a = AppTest.from_file("app.py", default_timeout=15)
         a.secrets["tidb"] = {"host": "unused"}
         a.run()
-        assert not a.exception and "_demo" in a.session_state
-        assert any("SQLite" in i.value for i in a.info)
+        assert not a.exception and "_demo" not in a.session_state
+        assert a.error and not a.text_input
+        assert any(b.label == "ניסיון חוזר" for b in a.button)

@@ -1,11 +1,12 @@
+import base64
 import html
 import json
 
 import pandas as pd
 import streamlit as st
 
+from config import LOGO_PATH
 from services.accounts import ROLES, accounts, create, manage, validation
-from services.demo import ADMIN, PASSWORD
 from services.personal import authenticate, rows
 from ui.components import _set_flash, logo_html, render_table
 
@@ -38,24 +39,35 @@ def logout():
 def header(user=None):
     with st.container(key="header"):
         a, b, c = st.columns([2, 3, 1], vertical_alignment="center")
-        a.markdown(logo_html(54), unsafe_allow_html=True)
+        a.html('<div class="mm-logo">' + logo_html(50) + "</div>")
         if user:
             p = json.loads(user["profile"] or "{}")
             S.staff_hospital = p.get("hospital_id")
-            name = p.get("name") or user["email"]
+            name = (
+                user["email"]
+                if user["kind"] == "admin"
+                else p.get("name") or user["email"]
+            )
             extra = (
                 " · ".join(filter(None, [p.get("position"), p.get("hospital")]))
                 if user["kind"] == "hospital"
                 else ""
             )
             b.markdown(
-                f'<strong>{html.escape(name)}</strong> &nbsp; <span class="mm-role">{ROLES[user["kind"]]}</span> {html.escape(extra)}',
+                f'<strong>{html.escape(name)}</strong> &nbsp; <span class="mm-role">{ROLES[user["kind"]]}</span> <span class="mm-extra">{html.escape(extra)}</span>',
                 unsafe_allow_html=True,
             )
             if c.button("התנתקות", use_container_width=True):
                 logout()
         else:
-            b.caption("התאמה אישית למועמדים  /  שיבוץ יציב למוסדות")
+            b.markdown(
+                '<span class="mm-tagline">התמחות ברפואה &nbsp; / &nbsp; התאמה אישית ושיבוץ מוסדי</span>',
+                unsafe_allow_html=True,
+            )
+            c.markdown(
+                '<a class="mm-jump" href="#positions">לצפייה בתקנים ↓</a>',
+                unsafe_allow_html=True,
+            )
 
 
 def finish(db, message):
@@ -66,40 +78,50 @@ def finish(db, message):
 
 def login(db, c):
     header()
-    left, right = st.columns([1.1, 1], gap="large")
+    with st.container(key="welcome"):
+        left, right = st.columns([1.27, 1], gap="medium")
     with left:
-        st.markdown(
-            """<div class="mm-hero"><h1>הדרך להתמחות שלך</h1>
-        <p>בדקו אילו תקנים מתאימים לניסיון שלכם, קבלו הסבר לכל המלצה ועקבו אחרי השלבים הבאים עד לראיון.</p></div>""",
-            unsafe_allow_html=True,
+        art = base64.b64encode((LOGO_PATH.parent / "campus.svg").read_bytes()).decode(
+            "ascii"
         )
-        if "_demo" in S:
-            with st.expander("חשבונות הדגמה לבודק", expanded=True):
-                for role, email, pwd in [
-                    ("מנהל", ADMIN, "12345678"),
-                    ("בית חולים", "hadassah@example.org", PASSWORD),
-                    ("מועמד", "candidate1@example.org", PASSWORD),
-                ]:
-                    if st.button("מילוי פרטי " + role, key="demo_" + role):
-                        S.login_email = email
-                        S.login_password = pwd
-                    st.code(email + "   /   " + pwd, language=None)
+        st.html(
+            f"""<section class="mm-hero" dir="rtl">
+<div class="mm-intro"><span class="mm-kicker">MedMatch Pro</span>
+<h1>איפה מתחילה<br>ההתמחות <em>שלך?</em></h1>
+<p>מצאו תקנים לפי תחום, אזור וניסיון מקצועי. קבלו הסבר לכל התאמה ועקבו אחרי המועמדויות עד לראיון.</p></div>
+<img alt="" src="data:image/svg+xml;base64,{art}"></section>""",
+        )
     with right:
-        with st.container(border=True):
+        with st.container(border=True, key="loginbox"):
             enter, join = st.tabs(["כניסה", "הרשמה"])
-            with enter:
+            with enter, st.form("account_login", border=False):
+                st.subheader("כניסה לחשבון", anchor=False)
+                st.caption("כניסה אחת למועמדים, לנציגי בתי חולים ולמנהלים")
                 email = (
-                    st.text_input("דוא״ל", key="login_email", max_chars=254)
+                    st.text_input(
+                        "דוא״ל",
+                        key="login_email",
+                        placeholder="name@example.com",
+                        autocomplete="username",
+                        max_chars=254,
+                    )
                     .strip()
                     .lower()
                 )
                 password = st.text_input(
-                    "סיסמה", type="password", key="login_password", max_chars=128
+                    "סיסמה",
+                    type="password",
+                    key="login_password",
+                    placeholder="••••••••",
+                    autocomplete="current-password",
+                    max_chars=128,
                 )
                 error = validation(email, password, False)
                 if email and validation(email, "x", False):
                     st.warning("כתובת הדוא״ל אינה תקינה")
-                if st.button("כניסה למערכת", type="primary", use_container_width=True):
+                if st.form_submit_button(
+                    "כניסה למערכת", type="primary", use_container_width=True
+                ):
                     if error:
                         st.error(error)
                     else:
@@ -121,6 +143,7 @@ def login(db, c):
                         else:
                             st.error("כתובת הדוא״ל או הסיסמה שגויה")
             with join:
+                st.subheader("יצירת חשבון", anchor=False)
                 kind = st.selectbox(
                     "סוג חשבון", ["candidate", "hospital"], format_func=ROLES.get
                 )
@@ -131,14 +154,14 @@ def login(db, c):
                 err = validation(mail, pwd, True)
                 if err and (mail or pwd):
                     st.caption(err)
-                if st.button("יצירת חשבון", type="primary"):
+                if st.button("יצירת חשבון", type="primary", use_container_width=True):
                     try:
                         enabled = create(
                             c,
                             mail,
                             pwd,
                             kind,
-                            "_demo" not in S and st.secrets.get("production", False),
+                            True,
                         )
                     except ValueError as exc:
                         st.error(str(exc))
@@ -166,7 +189,7 @@ def users(db, c):
                         email,
                         password,
                         kind,
-                        "_demo" not in S and st.secrets.get("production", False),
+                        True,
                         uid,
                     )
                 except ValueError as exc:
@@ -215,9 +238,7 @@ def users(db, c):
             format_func=ROLES.get,
         )
         enabled = st.checkbox("חשבון פעיל ושחרור נעילה", not u["blocked"])
-        real = st.checkbox(
-            "חשבון אמיתי", bool(u["real_account"]), disabled="_demo" in S
-        )
+        real = st.checkbox("חשבון אמיתי", bool(u["real_account"]))
         pwd = st.text_input("איפוס סיסמה • ריק לשמירת הקיימת", type="password")
         if st.form_submit_button("שמירת שינויים"):
             try:

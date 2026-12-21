@@ -1,5 +1,6 @@
 import json
 from datetime import date, timedelta
+from html import escape
 
 import pandas as pd
 import plotly.express as px
@@ -8,21 +9,34 @@ import streamlit as st
 from config import KNOWN_CERTIFICATIONS, KNOWN_SKILLS
 from services.personal import STEPS, assess, rows
 from ui.components import empty_state, render_table, style_plotly
+from ui.dashboard import banner, tiles
 from ui.pages.auth import finish
 
 S = st.session_state
 
 
 def search(items):
-    a, b, d = st.columns(3)
-    for col, label, key in [
-        (a, "תחום", "field"),
-        (b, "מוסד או עיר", "institution"),
-        (d, "אזור", "region"),
-    ]:
-        choice = col.selectbox(label, ["הכול"] + sorted({x[key] for x in items}))
-        if choice != "הכול":
-            items = [x for x in items if x[key] == choice]
+    if not items:
+        return []
+    with st.container(key="filters"):
+        cols = st.columns(3)
+        filters = {}
+        for col, (label, key, all_label) in zip(
+            cols,
+            [
+                ("תחום התמחות", "field", "כל התחומים"),
+                ("מוסד או עיר", "institution", "כל המוסדות"),
+                ("אזור", "region", "כל האזורים"),
+            ],
+        ):
+            selected = col.selectbox(
+                label, [all_label] + sorted({x[key] for x in items})
+            )
+            if selected != all_label:
+                filters[key] = selected
+        if filters:
+            items = [o for o in items if all(o[k] == v for k, v in filters.items())]
+            st.caption(f"תקנים לפי הסינון שלך · {len(items)}")
     return items
 
 
@@ -31,9 +45,18 @@ def title(o):
 
 
 def listing(o):
-    st.subheader(title(o))
+    checked = o["checked"].strftime("%d.%m.%Y")
+    published = o["published"].strftime("%d.%m.%Y") if o["published"] else ""
+    st.markdown(
+        f"""<div class="mm-opportunity">
+<div><h3>{escape(o["field"])}</h3><p>{escape(o["institution"])} &nbsp; · &nbsp; {escape(o["region"])}</p></div>
+<span class="mm-status">פתוח ומאומת</span></div>""",
+        unsafe_allow_html=True,
+    )
     st.caption(
-        f"{o['region']}  •  פורסם {o['published'] or 'במועד לא ידוע'}  •  אומת {o['checked']}"
+        ("פורסם ב־" + published + "   ·   " if published else "")
+        + "זמינות נבדקה ב־"
+        + checked
     )
     if json.loads(o["criteria"]).get("license"):
         st.caption("דרישה שפורסמה • רישיון ישראלי לעסוק ברפואה")
@@ -54,6 +77,7 @@ def profile(p, fields, regions):
     with st.form("professional"):
         a, b = st.columns(2)
         with a:
+            st.markdown("**פרטים אישיים והעדפות**")
             name = st.text_input("שם מלא", p.get("name", ""))
             phone = st.text_input("טלפון", p.get("phone", ""))
             stage = st.selectbox(
@@ -66,6 +90,7 @@ def profile(p, fields, regions):
             interests = multi("תחומים מבוקשים", fields, "fields")
             areas = multi("אזורים מועדפים", regions, "regions")
         with b:
+            st.markdown("**ניסיון וכישורים**")
             gpa = st.number_input(
                 "ממוצע (רשות)",
                 0.0,
@@ -126,7 +151,6 @@ def candidate(db, c, user, catalog, items, today):
     tracking = {
         r["pid"]: r for r in rows(c, "SELECT * FROM mm_tracking WHERE uid=%s", (uid,))
     }
-    st.header("האזור האישי")
     keys = [
         "name",
         "phone",
@@ -141,8 +165,13 @@ def candidate(db, c, user, catalog, items, today):
         "start",
     ]
     percent = round(100 * sum(p.get(k) not in (None, "", []) for k in keys) / len(keys))
-    st.progress(percent, text=f"השלמת פרופיל • {percent}%")
-    if p.get("intern_id") and not S.get("demo_replaced"):
+    first = p["name"].split()[0] if p.get("name", "").strip() else ""
+    heading = f"שלום, {first}" if first else "ברוכים הבאים"
+    details = "  ·  ".join(
+        filter(None, [", ".join(p.get("fields", [])), ", ".join(p.get("regions", []))])
+    )
+    banner(heading, details or "השלימו את הפרופיל כדי לקבל התאמות אישיות", percent)
+    if p.get("intern_id"):
         latest = rows(
             c, "SELECT run_id FROM matching_runs ORDER BY run_id DESC LIMIT 1"
         )
@@ -160,32 +189,19 @@ def candidate(db, c, user, catalog, items, today):
                 )
             else:
                 st.info("לא נמצא שיבוץ עבורך בהרצה האחרונה")
-        else:
-            st.caption("עדיין לא בוצע שיבוץ קבוצתי")
-    else:
-        st.caption("החשבון אינו מקושר כרגע למחזור שיבוץ קבוצתי.")
-    if tracking:
-        counts = pd.Series([STEPS[t["step"]] for t in tracking.values()]).value_counts()
-        st.plotly_chart(
-            style_plotly(
-                px.bar(
-                    x=counts.index,
-                    y=counts.values,
-                    labels={"x": "שלב", "y": "מועמדויות"},
-                ),
-                220,
-            )
-        )
-    st.caption("ההמלצות הן הערכה בלבד. קבלה ושיבוץ רשמי מחייבים השתתפות של המוסד.")
     S.setdefault("candidate_nav", "התאמות" if p.get("fields") else "פרופיל")
-    page = st.radio(
-        "ניווט",
-        ["התאמות", "מעקב", "פרופיל", "היסטוריה", "משוב"],
-        horizontal=True,
-        key="candidate_nav",
-    )
+    with st.container(key="candidate_menu"):
+        page = st.radio(
+            "ניווט",
+            ["התאמות", "מעקב", "פרופיל", "היסטוריה", "משוב"],
+            horizontal=True,
+            key="candidate_nav",
+            label_visibility="collapsed",
+        )
     if page == "פרופיל":
-        st.text(user["email"])
+        if not p.get("intern_id"):
+            st.caption("החשבון אינו מקושר כרגע למחזור שיבוץ קבוצתי.")
+        st.caption("פרטי החשבון  ·  " + user["email"])
         updated = profile(
             p,
             [o["field"].split(" – ")[0] for o in catalog] + ["פנימית", "כירורגיה"],
@@ -210,6 +226,8 @@ def candidate(db, c, user, catalog, items, today):
             with st.expander(str(r["happened"])):
                 render_table(pd.DataFrame(json.loads(r["details"])))
     elif page == "משוב":
+        st.subheader("איך הייתה החוויה שלך?", anchor=False)
+        st.caption("1 – כלל לא  ·  5 – במידה רבה מאוד")
         with st.form("feedback"):
             scores = [
                 st.radio(q, range(1, 6), horizontal=True, index=None)
@@ -231,6 +249,20 @@ def candidate(db, c, user, catalog, items, today):
                     )
                     record("feedback")
     elif page == "מעקב":
+        if len(tracking) > 1:
+            counts = pd.Series(
+                [STEPS[t["step"]] for t in tracking.values()]
+            ).value_counts()
+            st.plotly_chart(
+                style_plotly(
+                    px.bar(
+                        x=counts.index,
+                        y=counts.values,
+                        labels={"x": "שלב", "y": "מועמדויות"},
+                    ),
+                    220,
+                )
+            )
         st.caption("עדכון ידני בלבד. שינוי סטטוס כאן אינו שולח מועמדות למוסד.")
         if not tracking:
             st.info("הזדמנויות שתשמרו יופיעו כאן.")
@@ -239,7 +271,7 @@ def candidate(db, c, user, catalog, items, today):
             if pid not in tracking:
                 continue
             t = tracking[pid]
-            with st.container(border=True):
+            with st.container(border=True, key="opening_" + str(o["id"])):
                 if o in items:
                     listing(o)
                 else:
@@ -255,17 +287,22 @@ def candidate(db, c, user, catalog, items, today):
                             (STEPS.index(step), task, due, uid, pid),
                         )
                         record("track")
-                if st.button("הסרה מהמעקב", key="remove" + pid):
+                if st.checkbox("הסרה מהמעקב", key="confirm" + pid) and st.button(
+                    "אישור הסרה", key="remove" + pid
+                ):
                     c.execute(
                         "DELETE FROM mm_tracking WHERE uid=%s AND pid=%s", (uid, pid)
                     )
                     record("remove")
     else:
         new = [o for o in items if o["visible_since"] and o["visible_since"] > last]
-        a, b, d = st.columns(3)
-        a.metric("חדשות מהכניסה הקודמת", len(new))
-        b.metric("נשמרו", len(tracking))
-        d.metric("בתהליך", sum(0 < t["step"] < 4 for t in tracking.values()))
+        tiles(
+            [
+                ("תקנים חדשים", len(new), "star"),
+                ("נשמרו", len(tracking), "save"),
+                ("בתהליך", sum(0 < t["step"] < 4 for t in tracking.values()), "bag"),
+            ]
+        )
         for o in catalog:
             t = tracking.get(o["id"])
             if t and t["reminder"] and t["reminder"] <= today + timedelta(days=7):
@@ -276,7 +313,11 @@ def candidate(db, c, user, catalog, items, today):
             st.info("מלאו פרופיל כדי לקבל המלצות אישיות.")
             return
         if not items:
-            st.info("אין כרגע תקנים מאומתים לבדיקה.")
+            empty_state(
+                "◌",
+                "אין כרגע תקנים מאומתים לבדיקה",
+                "אפשר לעדכן העדפות בפרופיל או לבדוק משימות במסך המעקב.",
+            )
             return
         ranked = sorted(
             [(assess(p, o), o) for o in items],
@@ -286,17 +327,25 @@ def candidate(db, c, user, catalog, items, today):
         for (rank, _, _), o in ranked:
             if o in new and all(rank[:2]):
                 st.success("התאמה חדשה • " + title(o))
+        st.subheader("ההתאמות שלי", anchor=False)
+        st.caption("הדירוג הוא הערכה לפי המידע הזמין. קבלה להתמחות נקבעת על ידי המוסד.")
         if st.button("בדיקת התאמה ושמירת הדירוג בהיסטוריה", type="primary"):
             result = [
                 {"הזדמנות": title(o), "הערכה": score, "הסבר": notes}
                 for (_, notes, score), o in ranked
             ]
             record("match", result)
-        filtered = search(items)
+        filtered = search(items) if len(items) > 1 else items
+        if not filtered:
+            empty_state(
+                "◌",
+                "לא נמצאו תקנים בסינון הזה",
+                "נסו להרחיב את האזור או לבחור בכל המוסדות.",
+            )
         for (rank, notes, score), o in ranked:
             if o not in filtered:
                 continue
-            with st.container(border=True):
+            with st.container(border=True, key="opening_" + str(o["id"])):
                 listing(o)
                 if score is not None:
                     st.progress(
@@ -305,7 +354,7 @@ def candidate(db, c, user, catalog, items, today):
                     )
                 (st.write if rank[0] else st.warning)(notes)
                 if o["id"] in tracking:
-                    st.caption(STEPS[tracking[o["id"]]["step"]])
+                    st.success("במעקב · " + STEPS[tracking[o["id"]]["step"]])
                 elif st.button("שמירה למעקב", key="save" + o["id"]):
                     c.execute(
                         "INSERT INTO mm_tracking(uid,pid,step) VALUES (%s,%s,0)",

@@ -14,8 +14,8 @@ def style_plotly(fig, height: int = 340):
     """Apply consistent MedMatch visual styling to Plotly figures."""
     fig.update_layout(
         font=dict(family="Rubik, sans-serif", size=13, color="#334155"),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
         margin=dict(l=24, r=24, t=24, b=36),
         height=height,
         showlegend=False,
@@ -30,6 +30,7 @@ def style_plotly(fig, height: int = 340):
         colorway=CHART_PALETTE,
     )
     fig.update_xaxes(
+        automargin=True,
         showgrid=False,
         linecolor=BORDER_COLOR,
         tickfont=dict(color=SLATE_MUTED, size=12),
@@ -37,7 +38,8 @@ def style_plotly(fig, height: int = 340):
         zeroline=False,
     )
     fig.update_yaxes(
-        gridcolor="#F1F5F9",
+        automargin=True,
+        gridcolor="#e2edf5",
         gridwidth=1,
         linecolor="rgba(0,0,0,0)",
         tickfont=dict(color=SLATE_MUTED, size=12),
@@ -111,15 +113,18 @@ def render_table(df: pd.DataFrame) -> None:
             "Experience (years)": "שנות ניסיון",
         }
     ).copy()
-    display_df.columns = [html.escape(str(c)) for c in display_df.columns]
-    display_df = display_df.astype(object).where(pd.notna(display_df), "")
-    for col in display_df.columns:
-        display_df[col] = display_df[col].map(_format_cell)
-    html_table = display_df.to_html(
-        index=False, escape=False, border=0, classes="medmatch-table"
-    )
+    labels = [html.escape(str(key), quote=True) for key in display_df.columns]
+    head = "".join(f'<th scope="col">{name}</th>' for name in labels)
+    body = []
+    for row in display_df.itertuples(index=False, name=None):
+        cells = "".join(
+            f'<td data-label="{key}"><bdi>{_format_cell(value if pd.notna(value) else "—")}</bdi></td>'
+            for key, value in zip(labels, row)
+        )
+        body.append("<tr>" + cells + "</tr>")
     st.markdown(
-        f'<div class="medmatch-table-wrap">{html_table}</div>', unsafe_allow_html=True
+        f'<div class="medmatch-table-wrap" tabindex="0" role="region" aria-label="טבלת נתונים"><table class="medmatch-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>',
+        unsafe_allow_html=True,
     )
 
 

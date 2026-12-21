@@ -10,6 +10,7 @@ from ui.components import (
     empty_state,
     render_table,
 )
+from ui.dashboard import banner
 from ui.insights import overview
 from ui.pages.candidates import render_candidates
 from ui.pages.departments import render_departments
@@ -17,13 +18,18 @@ from ui.pages.history import render_history
 from ui.pages.quality import render_quality
 from ui.pages.results import render_results
 from ui.pages.simulation import render_simulation
-from ui.state import clear_all_data, load_sample_data, sync_from_db
+from ui.state import sync_from_db
 
 
 def render_hospital_portal():
-    st.header("מרכז השיבוץ")
+    if st.session_state.active_kind == "hospital":
+        banner(
+            "מרכז השיבוץ",
+            "ניהול תקנים ומועמדים, בדיקת תרחישים ושיבוץ לפי התאמה וקיבולת",
+        )
     overview()
-    with st.expander("מועמדים מתאימים לפי מחלקה"):
+    match_options, refresh = st.columns([4, 1])
+    with match_options.expander("מועמדים מתאימים לפי מחלקה"):
         depts = st.session_state.departments
         if depts:
             hid = st.session_state.get("staff_hospital")
@@ -57,39 +63,23 @@ def render_hospital_portal():
                 )
         else:
             st.caption("הוסיפו מחלקה כדי לראות התאמות.")
-    with st.expander("ניהול נתונים"):
+    with refresh:
         if st.button("רענון נתונים", use_container_width=True):
             sync_from_db()
             st.session_state.matching_bundle = None
             _set_flash("הנתונים עודכנו")
             st.rerun()
-        if st.session_state.get("_demo") and st.session_state.active_kind == "admin":
-            st.caption(
-                "הפעולות מחליפות את נתוני השיבוץ ואת היסטוריית ההדגמה בלשונית זו."
-            )
-            if st.checkbox("אישור החלפת נתוני השיבוץ"):
-                left, right = st.columns(2)
-                if left.button("טעינת 50 מועמדים ו־12 מחלקות"):
-                    load_sample_data()
-                    st.session_state.demo_replaced = True
-                    _set_flash("נתוני ההדגמה נטענו")
-                    st.rerun()
-                if right.button("ניקוי נתוני השיבוץ"):
-                    clear_all_data()
-                    st.session_state.demo_replaced = True
-                    _set_flash("נתוני השיבוץ נוקו")
-                    st.rerun()
-
-    tabs = st.tabs(
-        [
-            "🏥 בתי חולים ותקנים",
-            "👥 רשימת מועמדים",
-            "🚀 הרצת שיבוץ ובדיקת ביצועים",
-            "📊 תוצאות",
-            "✅ בדיקות ואיכות פתרון",
-            "🕓 היסטוריית שיבוצים",
-        ]
-    )
+    with st.container(key="hospital_menu"):
+        tabs = st.tabs(
+            [
+                "מחלקות ותקנים",
+                "מועמדים",
+                "הרצת שיבוץ",
+                "תוצאות",
+                "איכות ויציבות",
+                "היסטוריה",
+            ]
+        )
 
     with tabs[0]:
         render_departments()

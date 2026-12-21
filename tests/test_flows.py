@@ -17,15 +17,33 @@ def click(app, text):
     check(app)
 
 
+@pytest.fixture
+def database(monkeypatch):
+    db = Demo()
+    seed(db)
+    monkeypatch.setattr("services.db.get_connection", lambda: db)
+    monkeypatch.setattr("ui.router.get_connection", lambda: db)
+    monkeypatch.setattr("ui.router.initialize", lambda: True)
+    yield db
+    db.dispose()
+
+
 def enter(app, label, kind):
-    click(app, "מילוי פרטי " + label)
+    email = {
+        "מנהל": ADMIN,
+        "בית חולים": "hadassah@example.org",
+        "מועמד": "candidate1@example.org",
+    }[label]
+    app.text_input(key="login_email").set_value(email)
+    app.text_input(key="login_password").set_value(
+        "12345678" if kind == "admin" else PASSWORD
+    )
     click(app, "כניסה למערכת")
     assert app.session_state["active_kind"] == kind
 
 
-def test_roles_and_matching():
+def test_roles_and_matching(database):
     a = AppTest.from_file("app.py", default_timeout=15)
-    a.secrets["local_demo"] = True
     a.run()
     enter(a, "בית חולים", "hospital")
     click(a, "בצע שיבוץ")
@@ -71,14 +89,19 @@ def test_seed_permissions_lock():
     assert _parse_json_field("bad", []) == []
 
 
-def test_signup_and_login_errors():
+def test_signup_and_login_errors(database):
     a = AppTest.from_file("app.py", default_timeout=15)
-    a.secrets["local_demo"] = True
     a.run()
     email = "student@example.org"
     next(i for i in a.text_input if i.label == "דוא״ל להרשמה").set_value(email)
     next(i for i in a.text_input if i.label == "סיסמה חדשה").set_value("example-pass42")
     click(a, "יצירת חשבון")
+    assert (
+        database.cursor()
+        .execute("SELECT real_account FROM mm_users WHERE email=%s", (email,))
+        .fetchone()["real_account"]
+        == 1
+    )
     a.text_input(key="login_email").set_value(email)
     a.text_input(key="login_password").set_value("incorrect")
     next(b for b in a.button if b.label == "כניסה למערכת").click().run()

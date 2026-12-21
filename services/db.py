@@ -31,9 +31,6 @@ def pool():
 
 
 def get_connection():
-    demo = st.session_state.get("_demo")
-    if demo is not None:
-        return demo
     return pool().connect()
 
 

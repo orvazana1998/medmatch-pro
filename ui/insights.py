@@ -6,6 +6,7 @@ import streamlit as st
 
 from services.matching_service import run_matching
 from ui.components import render_table
+from ui.dashboard import tiles
 
 S = st.session_state
 
@@ -26,13 +27,22 @@ def stats(bundle):
 
 def overview():
     b = S.matching_bundle
-    a, c, d = st.columns(3)
-    a.metric("מועמדים", len(S.interns))
-    c.metric("מחלקות", len(S.departments))
-    d.metric("קיבולת כוללת", sum(o.capacity for o in S.departments))
+    tiles(
+        [
+            ("מועמדים", len(S.interns), "users"),
+            ("מחלקות", len(S.departments), "building"),
+            ("סה״כ תקנים", sum(o.capacity for o in S.departments), "bag"),
+        ]
+    )
     if b:
-        for col, (label, value) in zip(st.columns(4), stats(b).items()):
-            col.metric(label, value)
+        tiles(
+            [
+                ("שיעור שיבוץ", f"{b.metrics['match_rate']:.1f}%", "check"),
+                ("תפוסה", f"{b.metrics['fill_rate']:.1f}%", "chart"),
+                ("עדיפות ממוצעת", stats(b)["עדיפות ממוצעת"], "star"),
+                ("יציבות", stats(b)["יציבות"], "shield"),
+            ]
+        )
         st.caption("העדיפות מחושבת לפי דירוג ההתאמה המקצועית של המערכת בקרב המשובצים.")
 
 

@@ -16,13 +16,13 @@ from config import (
 )
 from models.entities import Department, Intern
 from ui.components import (
-    badge_html,
     card,
     empty_state,
     render_table,
     section_title,
     style_plotly,
 )
+from ui.dashboard import tiles
 from ui.insights import reports, safe_frame
 
 
@@ -123,7 +123,7 @@ def render_score_breakdown(
         breakdown = calculate_compatibility_score(intern, dept)
         dept_rank = bundle.department_rankings[dept_id][selected_id]
 
-        m1, m2, m3 = st.columns(3)
+        m1, m2, m3 = st.columns([2, 1, 1])
         m1.metric("מחלקה משובצת", f"{dept.hospital_name} — {dept.department_name}")
         m2.metric("ציון התאמה סופי", f"{breakdown.total:.2f} / 100")
         m3.metric("דירוג במחלקה", f"#{dept_rank}")
@@ -170,39 +170,29 @@ def render_results():
         empty_state(
             "📊",
             "אין תוצאות להצגה",
-            "הריצו שיבוץ בלשונית 'הרצת שיבוץ ובדיקת ביצועים'. תוצאות מתאפסות אוטומטית אחרי כל שינוי בנתונים.",
+            "הריצו שיבוץ בלשונית 'הרצת שיבוץ'. תוצאות מתאפסות אוטומטית אחרי כל שינוי בנתונים.",
         )
     else:
         metrics = bundle.metrics
-        reports(bundle)
-        section_title("📌", "מדדי ביצוע מרכזיים")
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("משובצים", int(metrics["matched_candidates"]))
-        c2.metric("שיעור שיבוץ", f"{metrics['match_rate']:.1f}%")
-        c3.metric("תפוסה", f"{metrics['fill_rate']:.1f}%")
-        c4.metric("זוגות חוסמים", int(metrics["blocking_pairs"]))
-
-        c5, c6, c7 = st.columns(3)
-        c5.metric("התאמה ממוצעת", f"{metrics['average_compatibility']:.1f}")
-        c6.metric("הצעות", int(metrics["proposals"]))
-        c7.metric("זמן בשניות", f"{metrics['runtime_seconds']:.6f}s")
-
-        st.markdown(
-            '<div class="mm-badges">'
-            + badge_html(
-                f"כיסוי תקנים: {metrics['fill_rate']:.1f}%",
-                ok=metrics["fill_rate"] >= 99.99,
-            )
-            + badge_html(
-                "שיבוץ יציב — לא נמצאו זוגות חוסמים"
-                if not bundle.blocking_pairs
-                else f"שיבוץ לא יציב — נמצאו {len(bundle.blocking_pairs)} זוגות חוסמים",
-                ok=not bundle.blocking_pairs,
-            )
-            + "</div>",
-            unsafe_allow_html=True,
+        section_title(
+            "",
+            "תוצאות השיבוץ",
+            f"{metrics['matched_candidates']} מתוך {metrics['total_candidates']} מועמדים שובצו · {metrics['blocking_pairs']} זוגות חוסמים",
         )
-
+        tiles(
+            [
+                (
+                    "התאמה ממוצעת",
+                    f"{metrics['average_compatibility']:.1f}"
+                    if metrics["matched_candidates"]
+                    else "—",
+                    "star",
+                ),
+                ("מספר הצעות", int(metrics["proposals"]), "pulse"),
+                ("זמן חישוב", f"{1000 * metrics['runtime_seconds']:.2f} ms", "clock"),
+            ]
+        )
+        reports(bundle)
         intern_map = {i.intern_id: i for i in st.session_state.interns}
         dept_map = {d.department_id: d for d in st.session_state.departments}
 
@@ -342,7 +332,7 @@ def render_results():
                     unmatched_df = pd.DataFrame(unmatched_rows)
                     render_table(unmatched_df)
                     st.download_button(
-                        "⬇️ הורד לא שובצו (CSV)",
+                        "⬇️ הורדת רשימת מועמדים שלא שובצו (CSV)",
                         data=safe_frame(unmatched_df)
                         .to_csv(index=False)
                         .encode("utf-8-sig"),

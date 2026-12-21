@@ -13,7 +13,7 @@ BORDER_COLOR = "#E2E8F0"
 LIGHT_BLUE = "#7DD3FC"
 
 # Unified chart palette (navy → sky), used by every Plotly figure.
-CHART_PALETTE = ["#0D47A1", "#1565C0", "#0284C7", "#38BDF8", "#7DD3FC"]
+CHART_PALETTE = ["#164e90", "#067f89", "#2578bd", "#20a8ac", "#7ab9e9"]
 
 LOGO_PATH = Path(__file__).parent / "assets" / "logo.png"
 

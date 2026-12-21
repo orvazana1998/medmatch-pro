@@ -5,8 +5,6 @@ from datetime import date
 import streamlit as st
 
 from services.db import DB_ERRORS, get_connection
-from services.demo import seed
-from services.local import Demo
 from services.personal import available, migrate, rows
 from ui.components import empty_state, render_flash
 from ui.pages.admin import admin
@@ -27,25 +25,6 @@ def initialize():
     return True
 
 
-def connect():
-    if "_demo" in S:
-        return
-    try:
-        if "tidb" in st.secrets and not st.secrets.get("local_demo", False):
-            initialize()
-            with closing(get_connection()) as db, db.cursor() as c:
-                c.execute("SELECT 1")
-            return
-    except (FileNotFoundError, KeyError, *DB_ERRORS) as exc:
-        log.info("Local workspace selected (%s)", type(exc).__name__)
-    with st.spinner("מכין סביבת הדגמה פרטית…"):
-        demo = Demo()
-        seed(demo)
-        S._demo = demo
-    if "auth" in S:
-        logout()
-
-
 def dispatch(db, c):
     catalog = rows(c, "SELECT * FROM mm_positions ORDER BY published DESC,id")
     today = rows(c, "SELECT CURRENT_DATE() AS d")[0]["d"]
@@ -54,7 +33,10 @@ def dispatch(db, c):
     items = [o for o in catalog if available(o, today)]
     if "auth" not in S:
         login(db, c)
-        st.subheader("תקנים שאומתו לאחרונה")
+        st.markdown(
+            f'<div id="positions" class="mm-title"><h2>תקנים שאומתו לאחרונה</h2><span class="mm-count">{len(items)}</span></div>',
+            unsafe_allow_html=True,
+        )
         filtered = search(items)
         if not filtered:
             empty_state(
@@ -63,7 +45,7 @@ def dispatch(db, c):
                 "אפשר לעדכן את מסנני החיפוש או לחזור בהמשך",
             )
         for o in filtered:
-            with st.container(border=True):
+            with st.container(border=True, key="opening_" + str(o["id"])):
                 listing(o)
         return
     current = rows(
@@ -90,18 +72,16 @@ def dispatch(db, c):
 
 
 def route():
-    connect()
-    if "_demo" in S:
-        st.info(
-            "●  הדגמה מקומית  ·  SQLite  ·  הנתונים זמניים ומבודדים ללשונית זו. אין להזין מידע אמיתי."
-        )
-    render_flash()
     try:
+        initialize()
         with closing(get_connection()) as db, db.cursor() as c:
+            render_flash()
             page = dispatch(db, c)
         if page == "staff":
             init_state()
             render_hospital_portal()
-    except DB_ERRORS as exc:
-        log.exception("Operation failed (%s)", type(exc).__name__)
-        st.error("לא ניתן להשלים את הפעולה. בדקו את החיבור ואת הנתונים ונסו שוב.")
+    except (KeyError, FileNotFoundError, *DB_ERRORS) as exc:
+        log.error("Request failed (%s)", type(exc).__name__)
+        st.error("לא ניתן להשלים את הבקשה כרגע. אם הבעיה נמשכת, פנו למנהל המערכת.")
+        if st.button("ניסיון חוזר", type="primary"):
+            st.rerun()

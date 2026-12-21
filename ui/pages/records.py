@@ -29,7 +29,6 @@ from ui.components import (
     select_or_manual_multi,
     select_or_manual_single,
 )
-
 from utils.validation import validate_department, validate_intern
 
 

@@ -857,7 +857,7 @@ def sync_from_db() -> None:
         st.session_state.db_error = None
     except Exception as exc:
         st.session_state.db_connected = False
-        st.session_state.db_error = str(exc)
+        st.session_state.db_error = "החיבור נכשל"
 
 
 def load_sample_data() -> None:
@@ -1299,7 +1299,7 @@ def _persist_intern_update(updated: Intern) -> None:
         try:
             update_intern(updated)
         except Exception as exc:
-            st.error(f"שמירת העדכון ב-TiDB נכשלה: {exc}")
+            st.error(f"שמירת העדכון ב-TiDB נכשלה.")
             return
     st.session_state.interns = [
         updated if i.intern_id == updated.intern_id else i for i in st.session_state.interns
@@ -1314,7 +1314,7 @@ def _persist_intern_delete(intern_id: str) -> None:
         try:
             delete_intern(intern_id)
         except Exception as exc:
-            st.error(f"המחיקה מ-TiDB נכשלה: {exc}")
+            st.error(f"המחיקה מ-TiDB נכשלה.")
             return
     st.session_state.interns = [i for i in st.session_state.interns if i.intern_id != intern_id]
     st.session_state.matching_bundle = None
@@ -1327,7 +1327,7 @@ def _persist_department_update(updated: Department) -> None:
         try:
             update_department(updated)
         except Exception as exc:
-            st.error(f"שמירת העדכון ב-TiDB נכשלה: {exc}")
+            st.error(f"שמירת העדכון ב-TiDB נכשלה.")
             return
     st.session_state.departments = [
         updated if d.department_id == updated.department_id else d for d in st.session_state.departments
@@ -1342,7 +1342,7 @@ def _persist_department_delete(department_id: str) -> None:
         try:
             delete_department(department_id)
         except Exception as exc:
-            st.error(f"המחיקה מ-TiDB נכשלה: {exc}")
+            st.error(f"המחיקה מ-TiDB נכשלה.")
             return
     st.session_state.departments = [
         d for d in st.session_state.departments if d.department_id != department_id
@@ -1788,7 +1788,7 @@ def render_hospital_portal() -> None:
         section_title("🗄️", "ניהול נתונים", "טעינת תרחיש דוגמה, סנכרון ממסד הנתונים או איפוס מלא.")
         sample_col1, sample_col2, sample_col3 = st.columns(3)  # data actions toolbar
         with sample_col1:
-            if st.button("🧪 טען נתוני דוגמה (50 מועמדים, 6 בתי חולים)", use_container_width=True):
+            if st.secrets.get("sandbox_data", False) and not st.secrets.get("production", False) and st.button("🧪 טען נתוני דוגמה (50 מועמדים, 6 בתי חולים)", use_container_width=True):
                 load_sample_data()
                 st.success("נטענו ונשמרו 50 מועמדים ו-12 מחלקות ב-6 בתי חולים.")
                 st.rerun()
@@ -1797,7 +1797,7 @@ def render_hospital_portal() -> None:
                 sync_from_db()
                 st.rerun()
         with sample_col3:
-            if st.button("🗑️ נקה את כל הנתונים", use_container_width=True):
+            if st.secrets.get("sandbox_data", False) and not st.secrets.get("production", False) and st.button("🗑️ נקה את כל הנתונים", use_container_width=True):
                 clear_all_data()
                 st.rerun()
 
@@ -2367,8 +2367,12 @@ def render_hospital_portal() -> None:
 
 
 def main() -> None:
-    init_state()
+    from services.portal import route
     inject_rtl_style()
+    st.markdown(logo_html(66), unsafe_allow_html=True)
+    if route() != "staff":
+        return
+    init_state()
     if st.session_state.role is None:
         render_home()
     elif st.session_state.role == "intern":

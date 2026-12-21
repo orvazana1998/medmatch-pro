@@ -22,7 +22,8 @@ def get_connection() -> pymysql.connections.Connection:
         database=cfg.get("database", "medmatch"),
         charset="utf8mb4",
         cursorclass=pymysql.cursors.DictCursor,
-        ssl={"ca": certifi.where()},
+        ssl_ca=certifi.where(), ssl_verify_cert=True, ssl_verify_identity=True,
+        connect_timeout=8,
         autocommit=False,
     )
 

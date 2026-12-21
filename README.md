@@ -1,56 +1,72 @@
-# MedMatch
+# MedMatch Pro
 
-Academic MVP for an Operations Research 2 project: a decision-support system for matching medical interns to hospital positions using a many-to-one Gale–Shapley / Deferred Acceptance algorithm.
+מערכת Streamlit בעברית לליווי מועמדים להתמחות רפואית ולשיבוץ קבוצתי. התאמה אישית מבוססת על מידע זמין ואינה מעידה על קבלה. השיבוץ הקבוצתי משתמש בדירוג מקצועי מחושב, ללא דירוג עצמי של בתי חולים.
 
-## Core design
+## הרצה מקומית
 
-- One web application.
-- Two separate user portals: Intern and Hospital.
-- Interns provide professional candidate data only; they do not manually rank hospitals.
-- Hospitals define departments, capacity, hard requirements and scoring weights.
-- The system performs Eligibility -> Compatibility Scoring -> Ranking -> Gale–Shapley -> Stability Verification -> Metrics.
+הגרסה נבדקה עם Python 3.13. בשורש המאגר, בסביבה וירטואלית פעילה, הריצו
 
-## Run
-
-```bash
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# macOS/Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
-streamlit run app.py
+```sh
+python -m pip install -r requirements-dev.txt
+python -m streamlit run app.py
 ```
 
-## Tests
+פתחו את [היישום המקומי](http://localhost:8501). בלי הגדרות TiDB או אם בדיקת החיבור נכשלת, היישום יוצר מסד SQLite בזיכרון לכל הפעלת Streamlit. התנתקות שומרת את נתוני ההדגמה בלשונית. רענון מלא או סגירת החיבור עלולים לאפס אותם. אין סנכרון עם TiDB ואין להזין מידע אישי אמיתי במצב זה.
 
-```bash
-pytest -q
+## חשבונות הבודק
+
+החשבונות סינתטיים ונוצרים רק ב־SQLite. לחצו על מילוי פרטים ואחר כך על כניסה למערכת.
+
+| תפקיד | דוא״ל | סיסמה |
+|---|---|---|
+| מנהל | admin@medmatch.com | 12345678 |
+| הדסה | hadassah@example.org | MedMatchDemo! |
+| איכילוב | ichilov@example.org | MedMatchDemo! |
+| שיבא | sheba@example.org | MedMatchDemo! |
+| מועמדים | candidate1@example.org עד candidate5@example.org | MedMatchDemo! |
+
+### הדגמה מקצה לקצה
+
+1. היכנסו כנציג הדסה. בלשונית הרצת שיבוץ הפעילו שיבוץ. בתרחיש הראשוני ארבעה מתוך חמישה משתבצים. עיינו בתוצאות, בזוגות החוסמים ובדוח Excel.
+2. פתחו את השוואת התרחישים והעלו את הקיבולת בהדסה מ־1 ל־2. השוו את שיעור השיבוץ. ההשוואה אינה נכתבת להיסטוריה.
+3. התנתקו והיכנסו בלשונית זו בתור candidate1. השיבוץ בהדסה יוצג באזור האישי. שינויים בפרופיל האישי אינם משנים נתוני שיבוץ מוסדיים.
+4. כמנהל עברו לניהול משתמשים, מקורות, מדדים או שיבוץ קבוצתי. חשבונות הדגמה מוחרגים ממדדי השימוש. הרשמה לנציג דורשת אישור מנהל. אחרי חמישה ניסיונות כושלים החשבון נעול ל־15 דקות.
+
+## חיבור TiDB
+
+לפני הפעלה מול מסד קיים עברו על [מדריך הפיילוט](PILOT.md) ועל [בדיקת הסכמה לקריאה בלבד](scripts/tidb_preflight.sql). היישום מניח שקיימות טבלאות השיבוץ המקוריות. בקובץ מקומי בלבד `.streamlit/secrets.toml` או ב־Streamlit Secrets השתמשו במבנה הבא
+
+```toml
+production = false
+local_demo = false
+
+[tidb]
+host = "TIDB_HOST"
+port = 4000
+user = "TIDB_USER"
+password = "TIDB_PASSWORD"
+database = "medmatch"
 ```
 
-## Academic note
+הגדרת local_demo=true מאלצת הדגמה גם אם מוגדר חיבור. production קובע את סיווג ההרשמות לסטטיסטיקה. אין להוסיף סודות ל־Git. מנהל הייצור הראשון מוגדר בנפרד לפי PILOT.md. אין חשבון מנהל מובנה ב־TiDB.
 
-The candidate-side ranking used by Gale–Shapley is system-generated from professional compatibility, not a self-declared hospital preference. The algorithm is implemented directly in `algorithm/gale_shapley.py` rather than delegated to a stable-matching library.
+## מבנה הקוד
 
-## Current MVP
+| רכיב | אחריות |
+|---|---|
+| app.py, config.py | אתחול והגדרות |
+| ui/router.py, ui/pages | ניתוב לפי הרשאה, זהות, מועמדים, ניהול ושיבוץ |
+| ui/components.py, ui/styles.py, ui/insights.py | RTL, טבלאות, תרשימים, יצוא והשוואה |
+| services/db.py, services/local.py | מאגר חיבורי TiDB עם TLS וסביבת SQLite |
+| services/accounts.py, services/demo.py, services/personal.py | הרשאות, חשבונות הדגמה, קטלוג והערכות אישיות |
+| services/matching_service.py, services/benchmark.py | הרצת השיבוץ ומדידת ביצועים |
+| algorithm | כשירות, ציון, דירוג, Gale–Shapley מרובה תקנים, יציבות ומדדים |
 
-Implemented:
-- separate Intern and Hospital portals
-- manual input and validation
-- hard-constraint eligibility
-- explainable compatibility score
-- deterministic rankings
-- many-to-one Gale–Shapley
-- blocking-pair stability check
-- KPI metrics and result tables
-- core pytest coverage
+## אימות
 
-Planned next phases:
-- separate Excel templates/imports
-- persistence/database
-- detailed score explanations in UI
-- What-If analysis
-- benchmark generator and runtime graph
-- FCFS baseline comparison
-- exports and richer dashboards
+```sh
+python -m pytest -q
+python -m ruff check .
+```
+
+בדיקות הרגרסיה מקבעות דירוגים, ציונים, שיוכים, הצעות ואיטרציות. זמן ריצה אינו ערך קבוע. בדיקות Streamlit משתמשות במסד הדגמה או בחיבור מדומה. הן אינן מאמתות מסד ענן חי.

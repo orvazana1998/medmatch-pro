@@ -1,17 +1,43 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
+import logging
+import sqlite3
+from typing import Any, List
 
 import certifi
 import pandas as pd
 import pymysql
 import streamlit as st
+from sqlalchemy.exc import TimeoutError as PoolTimeout
+from sqlalchemy.pool import QueuePool
 
 from models.entities import Department, Intern
 
+log = logging.getLogger(__name__)
+DB_ERRORS = (
+    PoolTimeout,
+    pymysql.MySQLError,
+    sqlite3.Error,
+    OSError,
+    ValueError,
+    TypeError,
+)
 
-def get_connection() -> pymysql.connections.Connection:
+
+@st.cache_resource
+def pool():
+    return QueuePool(_remote, pool_size=4, max_overflow=4, recycle=300, timeout=8)
+
+
+def get_connection():
+    demo = st.session_state.get("_demo")
+    if demo is not None:
+        return demo
+    return pool().connect()
+
+
+def _remote() -> pymysql.connections.Connection:
     """Create a TLS-secured connection to TiDB Cloud using Streamlit secrets."""
     cfg = st.secrets["tidb"]
     return pymysql.connect(
@@ -22,7 +48,9 @@ def get_connection() -> pymysql.connections.Connection:
         database=cfg.get("database", "medmatch"),
         charset="utf8mb4",
         cursorclass=pymysql.cursors.DictCursor,
-        ssl_ca=certifi.where(), ssl_verify_cert=True, ssl_verify_identity=True,
+        ssl_ca=certifi.where(),
+        ssl_verify_cert=True,
+        ssl_verify_identity=True,
         connect_timeout=8,
         autocommit=False,
     )
@@ -31,9 +59,14 @@ def get_connection() -> pymysql.connections.Connection:
 def _parse_json_field(value: Any, default: Any) -> Any:
     if value is None:
         return default
-    if isinstance(value, (list, dict)):
+    if isinstance(value, type(default)):
         return value
-    return json.loads(value)
+    try:
+        parsed = json.loads(value)
+        return parsed if isinstance(parsed, type(default)) else default
+    except (ValueError, TypeError):
+        log.warning("Invalid JSON column")
+        return default
 
 
 def fetch_hospitals() -> pd.DataFrame:
@@ -98,7 +131,9 @@ def fetch_departments() -> List[Department]:
                     capacity=int(r["capacity"]),
                     minimum_gpa=float(r["minimum_gpa"]),
                     minimum_experience=float(r["minimum_experience"]),
-                    required_certifications=_parse_json_field(r["required_certifications"], []),
+                    required_certifications=_parse_json_field(
+                        r["required_certifications"], []
+                    ),
                     required_skills=_parse_json_field(r["required_skills"], []),
                     region=r["region"],
                     weights=_parse_json_field(r["weights"], {}),
@@ -178,7 +213,8 @@ def save_intern(intern: Intern) -> None:
                 ),
             )
         conn.commit()
-    except Exception:
+    except DB_ERRORS:
+        log.exception("Database operation failed")
         conn.rollback()
         raise
     finally:
@@ -232,7 +268,8 @@ def save_department(dept: Department) -> None:
                 ),
             )
         conn.commit()
-    except Exception:
+    except DB_ERRORS:
+        log.exception("Database operation failed")
         conn.rollback()
         raise
     finally:
@@ -252,7 +289,11 @@ def save_bulk_data(interns: List[Intern], departments: List[Department]) -> None
 
             seen_hospitals = {}
             for d in departments:
-                seen_hospitals[d.hospital_id] = (d.hospital_id, d.hospital_name, d.region)
+                seen_hospitals[d.hospital_id] = (
+                    d.hospital_id,
+                    d.hospital_name,
+                    d.region,
+                )
 
             if seen_hospitals:
                 cur.executemany(
@@ -310,7 +351,8 @@ def save_bulk_data(interns: List[Intern], departments: List[Department]) -> None
                     ],
                 )
         conn.commit()
-    except Exception:
+    except DB_ERRORS:
+        log.exception("Database operation failed")
         conn.rollback()
         raise
     finally:
@@ -328,7 +370,8 @@ def clear_database() -> None:
             cur.execute("DELETE FROM hospitals")
             cur.execute("DELETE FROM interns")
         conn.commit()
-    except Exception:
+    except DB_ERRORS:
+        log.exception("Database operation failed")
         conn.rollback()
         raise
     finally:
@@ -381,7 +424,8 @@ def save_matching_run(bundle) -> int:
                 )
         conn.commit()
         return run_id
-    except Exception:
+    except DB_ERRORS:
+        log.exception("Database operation failed")
         conn.rollback()
         raise
     finally:
@@ -441,9 +485,11 @@ def fetch_run_assignments(run_id: int) -> pd.DataFrame:
     finally:
         conn.close()
 
+
 # ---------------------------------------------------------------------------
 # Record management (edit / delete)
 # ---------------------------------------------------------------------------
+
 
 def update_intern(intern: Intern) -> None:
     """Update an existing intern's professional data in TiDB (ID is immutable)."""
@@ -465,10 +511,13 @@ def delete_intern(intern_id: str) -> None:
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("DELETE FROM matching_assignments WHERE intern_id = %s", (intern_id,))
+            cur.execute(
+                "DELETE FROM matching_assignments WHERE intern_id = %s", (intern_id,)
+            )
             cur.execute("DELETE FROM interns WHERE intern_id = %s", (intern_id,))
         conn.commit()
-    except Exception:
+    except DB_ERRORS:
+        log.exception("Database operation failed")
         conn.rollback()
         raise
     finally:
@@ -483,8 +532,13 @@ def delete_department(department_id: str) -> None:
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("DELETE FROM matching_assignments WHERE department_id = %s", (department_id,))
-            cur.execute("DELETE FROM departments WHERE department_id = %s", (department_id,))
+            cur.execute(
+                "DELETE FROM matching_assignments WHERE department_id = %s",
+                (department_id,),
+            )
+            cur.execute(
+                "DELETE FROM departments WHERE department_id = %s", (department_id,)
+            )
             cur.execute(
                 """
                 DELETE FROM hospitals
@@ -492,7 +546,8 @@ def delete_department(department_id: str) -> None:
                 """
             )
         conn.commit()
-    except Exception:
+    except DB_ERRORS:
+        log.exception("Database operation failed")
         conn.rollback()
         raise
     finally:
@@ -511,7 +566,8 @@ def _delete_orphan_hospitals() -> None:
                 """
             )
         conn.commit()
-    except Exception:
+    except DB_ERRORS:
+        log.exception("Database operation failed")
         conn.rollback()
         raise
     finally:

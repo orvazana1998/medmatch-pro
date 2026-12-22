@@ -20,6 +20,7 @@ SEED = Path(__file__).resolve().parents[1] / "opportunities.csv"
 STATES = ["ממתין לאימות", "פתוח ומאומת", "תקן עתידי", "נסגר"]
 STEPS = ["נשמרה", "הוגשה", "ממתין לתשובה", "זימון לראיון", "התקבל", "לא התקבל"]
 SCHEMA = {
+    "mm_alert_settings": "uid BIGINT PRIMARY KEY, baseline MEDIUMTEXT NOT NULL",
     "mm_users": """id BIGINT PRIMARY KEY AUTO_INCREMENT, email VARCHAR(254) UNIQUE,
         digest VARCHAR(255), kind VARCHAR(20) DEFAULT 'candidate', real_account INT DEFAULT 1,
         joined DATETIME, last_login DATETIME, failures INT DEFAULT 0, locked DATETIME,

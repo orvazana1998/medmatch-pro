@@ -40,3 +40,40 @@ id,institution,field,region,source,published,checked,type,status
 39,הלל יפה,ילדים,שרון,https://hymc.org.il/?ArticleID=12609&CategoryID=1219,2026-05-07,2026-12-21,פרסום,0
 40,הלל יפה,פסיכיאטריה,שרון,https://jobs.michraziya.co.il/22234,2026-12-17,2026-12-21,פרסום,0
 41,בני ציון,פנימית ב׳,חיפה,https://www.gov.il/he/pages/internal_medicine_intern_5010,,2026-12-21,פרסום,0
+42,הדסה הר הצופים,פנימית,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-internal-medicinems/,,2026-12-22,מסלול,0
+43,הדסה הר הצופים,רפואה דחופה,ירושלים,https://he.hadassah.org.il/medicine-specialization/ms-emergency-medicine/,,2026-12-22,מסלול,0
+44,הדסה,המטולוגיה,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-hematology/,,2026-12-22,מסלול,0
+45,הדסה,טיפול נמרץ כללי – התמחות על,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-general-intensive-care/,,2026-12-22,מסלול,0
+46,הדסה עין כרם,פנימית א׳,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-internal-medicinea/,,2026-12-22,מסלול,0
+47,הדסה עין כרם,כירורגיה פלסטית ואסתטית,ירושלים,https://he.hadassah.org.il/medicine-specialization/plastic-surgery/,,2026-12-22,מסלול,0
+48,הדסה הר הצופים,כירורגיה כללית,ירושלים,https://he.hadassah.org.il/medicine-specialization/general-surgery-ms/,,2026-12-22,מסלול,0
+49,הדסה עין כרם,כירורגיה כללית,ירושלים,https://he.hadassah.org.il/medicine-specialization/general-surgery-ek/,,2026-12-22,מסלול,0
+50,הדסה עין כרם,כירורגיית לב וחזה,ירושלים,https://he.hadassah.org.il/medicine-specialization/cardiothoracic-surgery/,,2026-12-22,מסלול,0
+51,הדסה,אורולוגיה,ירושלים,https://he.hadassah.org.il/medicine-specialization/urological-medicine/,,2026-12-22,מסלול,0
+52,הדסה עין כרם,ילדים,ירושלים,https://he.hadassah.org.il/medicine-specialization/pediatrics/,,2026-12-22,מסלול,0
+53,הדסה,קרדיולוגיה ילדים,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-pediatric-cardiology/,,2026-12-22,מסלול,0
+54,הדסה,פסיכיאטריה של הילד והמתבגר,ירושלים,https://he.hadassah.org.il/medicine-specialization/child-psychiatric-medicine/,,2026-12-22,מסלול,0
+55,הדסה,אף אוזן גרון וניתוחי ראש וצוואר,ירושלים,https://he.hadassah.org.il/medicine-specialization/otorhinolaryngology/,,2026-12-22,מסלול,0
+56,הדסה,עור ומין,ירושלים,https://he.hadassah.org.il/medicine-specialization/dermatology/,,2026-12-22,מסלול,0
+57,הדסה עין כרם,רפואת כאב,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-pain-relief/,,2026-12-22,מסלול,0
+58,הדסה,נאונטולוגיה,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-neonatology/,,2026-12-22,מסלול,0
+59,הדסה עין כרם,גנטיקה – התמחות על,ירושלים,https://he.hadassah.org.il/medicine-specialization/internship-in-the-department-of-genetics/,,2026-12-22,מסלול,0
+60,הדסה,אימונולוגיה קלינית ואלרגולוגיה,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-clinical-immunology-and-allergy/,,2026-12-22,מסלול,0
+61,הדסה,אנדוקרינולוגיה ילדים,ירושלים,https://he.hadassah.org.il/medicine-specialization/pediatric-endocrinology-specialization/,,2026-12-22,מסלול,0
+62,הדסה עין כרם,הרדמה,ירושלים,https://he.hadassah.org.il/medicine-specialization/anesthesiology/,,2026-12-22,מסלול,0
+63,הדסה עין כרם,רפואה דחופה,ירושלים,https://he.hadassah.org.il/medicine-specialization/emergency-medicine/,,2026-12-22,מסלול,0
+64,הדסה,מיקרוביולוגיה קלינית,ירושלים,https://he.hadassah.org.il/medicine-specialization/specialization-in-clinical-microbiology-and-infectious-diseases/,,2026-12-22,מסלול,0
+65,הדסה,עיניים,ירושלים,https://he.hadassah.org.il/medicine-specialization/ophthalmology/,,2026-12-22,מסלול,0
+66,הדסה עין כרם,פסיכיאטריה,ירושלים,https://he.hadassah.org.il/medicine-specialization/psychiatric-medicine/,,2026-12-22,מסלול,0
+67,הדסה הר הצופים,רפואה פיזיקלית ושיקום,ירושלים,https://he.hadassah.org.il/medicine-specialization/physical-medicine-rehabilitation/,,2026-12-22,מסלול,0
+68,הדסה,דימות,ירושלים,https://he.hadassah.org.il/medicine-specialization/imaging-medicine/,,2026-12-22,מסלול,0
+69,הדסה,קרדיולוגיה,ירושלים,https://he.hadassah.org.il/medicine-specialization/cardiology-medicine/,,2026-12-22,מסלול,0
+70,מכבי שירותי בריאות,רפואת המשפחה,ארצי,https://www.maccabi4u.co.il/forms/%D7%94%D7%92%D7%A9%D7%AA-%D7%9E%D7%95%D7%A2%D7%9E%D7%93%D7%95%D7%AA-%D7%9C%D7%AA%D7%95%D7%9B%D7%A0%D7%99%D7%AA-%D7%94%D7%94%D7%AA%D7%9E%D7%97%D7%95%D7%AA-%D7%91%D7%A8%D7%A4%D7%95%D7%90%D7%AA-%D7%9E%D7%A9%D7%A4%D7%97%D7%94/,,2026-12-22,מסלול,0
+71,הלל יפה,קרדיולוגיה,שרון,https://www.ima.org.il/MainSite/Departments/ProfileDepartment.aspx?dcode=0110610200103,,2026-12-22,פרסום מחלקה,0
+72,כרמל,קרדיולוגיה,חיפה,https://www.ima.org.il/mainsite/departments/ProfileDepartment.aspx?dcode=0130610200103,,2026-12-22,פרסום מחלקה,0
+73,הדסה עין כרם,המטו־אונקולוגיה ילדים,ירושלים,https://www.ima.org.il/MainSite/Departments/ProfileDepartment.aspx?dcode=0140114800101,,2026-12-22,פרסום מחלקה,2
+74,ברזילי,כירורגיה כללית,דרום,https://www.ima.org.il/MainSite/Departments/ProfileDepartment.aspx?dcode=0110811200101,,2026-12-22,פרסום מחלקה,0
+75,איתנים,פסיכיאטריה של הילד והמתבגר,ירושלים,https://www.ima.org.il/mainsite/departments/ProfileDepartment.aspx?dcode=9100913400404,,2026-12-22,פרסום מחלקה,2
+76,פלימן,גריאטריה – התמחות על,חיפה,https://www.ima.org.il/mainsite/departments/ProfileDepartment.aspx?dcode=2110213200105,,2026-12-22,פרסום מחלקה,0
+77,לניאדו,גריאטריה,שרון,https://www.ima.org.il/mainsite/departments/ProfileDepartment.aspx?dcode=0160413200101,,2026-12-22,פרסום מחלקה,0
+78,לשכת הבריאות ירושלים,בריאות הציבור,ירושלים,https://www.ima.org.il/MainSite/Departments/ProfileDepartment.aspx?dcode=9008412600501,,2026-12-22,פרסום מחלקה,0

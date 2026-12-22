@@ -6,6 +6,7 @@ import plotly.express as px
 import streamlit as st
 
 from config import KNOWN_CERTIFICATIONS, KNOWN_SKILLS
+from services.activity import usage
 from services.personal import STATES, rows, valid_url
 from ui.components import empty_state, style_plotly
 from ui.dashboard import banner, tiles
@@ -32,32 +33,19 @@ def admin(db, c, catalog, items, today):
     if page == "מדדים ומשוב":
         base = " FROM mm_users u WHERE real_account=1 AND kind='candidate'"
         n = rows(c, "SELECT COUNT(*) n" + base)[0]["n"]
-        events = " FROM mm_events e JOIN mm_users u ON u.id=e.uid WHERE real_account=1 AND kind='candidate'"
-        stats = {"נרשמו": n, "מאומתות": len(items)}
-        for days, label in [(1, "DAU"), (7, "WAU"), (30, "MAU")]:
-            stats[
-                {"DAU": "פעילים ביום", "WAU": "פעילים בשבוע", "MAU": "פעילים בחודש"}[
-                    label
-                ]
-            ] = rows(
-                c,
-                "SELECT COUNT(DISTINCT uid) n"
-                + events
-                + f" AND happened>=DATE_SUB(NOW(),INTERVAL {days} DAY)",
-            )[0]["n"]
-        counts = rows(
-            c,
-            """SELECT COUNT(DISTINCT sid) visits,COUNT(DISTINCT IF(DATE(happened)>DATE(joined),uid,NULL)) retained,
-            COUNT(IF(action='match',1,NULL)) runs"""
-            + events,
-        )[0]
-        stats.update(
-            {
-                "חזרו ביום מאוחר יותר": f"{counts['retained'] / n:.1%}" if n else "—",
-                "בדיקות": counts["runs"],
-                "ביקורים פעילים למשתמש": round(counts["visits"] / n, 2) if n else "—",
-            }
-        )
+        counts, totals = usage(c)
+        stats = {
+            "נרשמו": n,
+            "מאומתות": len(items),
+            "פעילים ביום": counts["active1"],
+            "פעילים בשבוע": counts["active7"],
+            "פעילים בחודש": counts["active30"],
+            "חזרו ביום מאוחר יותר": f"{counts['retained']} ({counts['retained'] / n:.1%})"
+            if n
+            else "—",
+            "בדיקות": totals.get("match", 0),
+            "ביקורים פעילים למשתמש": round(counts["visits"] / n, 2) if n else "—",
+        }
         stats.update(
             rows(
                 c,
@@ -94,7 +82,28 @@ def admin(db, c, catalog, items, today):
             ]
         )
         st.caption(
-            "פעילות כוללת שמירת פרופיל, בדיקת התאמה, עדכון מעקב או משוב. ביקור נספר פעם אחת לכל כניסה עם פעולה."
+            "מועמדים אמיתיים בלבד. פעילים נספרים פעם אחת בחלון של יום, 7 או 30 ימים לפי פתיחת פרטים, מעבר למקור, התאמה, שמירה, עדכון או משוב. חזרה היא פעילות ביום מאוחר מיום ההרשמה."
+        )
+        st.subheader("אירועים שנרשמו", anchor=False)
+        tiles(
+            [
+                (label, totals.get(action, 0), symbol)
+                for label, action, symbol in [
+                    ("הרשמות", "register", "users"),
+                    ("כניסות", "login", "calendar"),
+                    ("צפיות בפרטים", "view", "chart"),
+                    ("לחיצות למקור", "source", "pulse"),
+                ]
+            ]
+        )
+        tiles(
+            [
+                ("פעולות שמירה", totals.get("save", 0), "save"),
+                ("עדכוני מעקב", totals.get("track", 0), "bag"),
+            ]
+        )
+        st.caption(
+            "ספירת אירועים מצטברת מאז הפעלת התיעוד לכל פעולה. לחיצה על קישור אינה הגשה. מספר המועמדויות משקף דיווח ידני שנמצא במעקב כעת."
         )
         feedback = rows(
             c,
@@ -200,8 +209,8 @@ def admin(db, c, catalog, items, today):
             if o:
                 c.execute(
                     """UPDATE mm_positions SET institution=%s,field=%s,region=%s,source=%s,official=%s,
-                    published=%s,checked=%s,status=%s,criteria=%s,visible_since=IF(%s,NOW(),visible_since),
-                    source_type='בדיקה ידנית' WHERE id=%s""",
+                    published=%s,checked=%s,status=%s,criteria=%s,visible_since=IF(%s,NOW(),visible_since)
+                    WHERE id=%s""",
                     (*values, status == 1 and o not in items, o["id"]),
                 )
             else:

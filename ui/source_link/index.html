@@ -1,0 +1,21 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8">
+<style>
+body{margin:0;font:500 16px Arial,sans-serif}
+a{box-sizing:border-box;display:inline-flex;align-items:center;padding:0 15px;min-height:44px;
+color:#1053a2;border:1px solid #bad2ed;border-radius:11px;background:white;text-decoration:none}
+a:hover,a:focus{background:#edf7ff;outline-offset:-3px}
+</style>
+<a target="_blank" rel="noopener noreferrer" hidden></a>
+<script>
+const link=document.querySelector('a');
+function send(type,data){parent.postMessage({isStreamlitMessage:true,type:'streamlit:'+type,...data},'*')}
+addEventListener('message',({data,source})=>{
+ if(source!==parent||data.type!=='streamlit:render')return;
+ const url=new URL(data.args.url);
+ if(url.protocol!=='https:')return;
+ link.href=url.href;link.textContent=data.args.label+' ↗';link.hidden=false;
+ send("setFrameHeight",{height:link.offsetHeight+3});
+});
+link.addEventListener('click',()=>send('setComponentValue',{value:crypto.randomUUID(),dataType:'json'}));
+send('componentReady',{apiVersion:1});
+</script></html>

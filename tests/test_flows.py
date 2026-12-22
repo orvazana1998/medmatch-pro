@@ -110,3 +110,90 @@ def test_signup_and_login_errors(database):
     click(a, "כניסה למערכת")
     assert a.session_state["active_kind"] == "candidate"
     assert a.radio[0].value == "פרופיל"
+
+
+def test_watchlist(database):
+    from services.personal import STEPS
+
+    c = database.cursor()
+    a = AppTest.from_file("app.py", default_timeout=15).run()
+    enter(a, "מועמד", "candidate")
+    click(a, "הפעלת עדכונים אישיים")
+    click(a, "פרטים ופתיחת המקור")
+    click(a, "שמירת מסלול למעקב")
+    pid = rows(c, "SELECT pid FROM mm_tracking")[0]["pid"]
+    c.execute("UPDATE mm_positions SET status=3 WHERE id=%s", (pid,))
+    database.commit()
+    a.radio[0].set_value("מעקב").run()
+    check(a)
+    assert any("זמינות השתנתה" in m.value for m in a.markdown)
+    click(a, "סימון כל העדכונים כנקראו")
+    assert not any("זמינות השתנתה" in m.value for m in a.markdown)
+    next(s for s in a.selectbox if s.label == "מצב").select(STEPS[1]).run()
+    next(b for b in a.button if b.label == "עדכון").click().run()
+    check(a)
+    assert rows(c, "SELECT step FROM mm_tracking")[0]["step"] == 1
+    a.run()
+    click(a, "ביטול עדכונים")
+
+    assert not rows(c, "SELECT * FROM mm_alert_settings")
+    assert not rows(c, "SELECT * FROM mm_events WHERE action='source'")
+
+
+def test_real_activity(database):
+    from services.activity import event, usage
+
+    c = database.cursor()
+    a, b, demo = rows(
+        c, "SELECT id FROM mm_users WHERE kind='candidate' ORDER BY id LIMIT 3"
+    )
+    c.execute(
+        "UPDATE mm_users SET real_account=1,joined='2001-01-01' WHERE id IN (%s,%s)",
+        (a["id"], b["id"]),
+    )
+    event(c, b["id"], "other", "login")
+    event(c, demo["id"], "test", "save")
+    for action in ["register", "view", "source"]:
+        event(c, a["id"], "first", action)
+    metrics, counts = usage(c)
+    assert all(
+        metrics[k] == 1
+        for k in ("active1", "active7", "active30", "visits", "retained")
+    )
+    assert counts == {"register": 1, "login": 1, "view": 1, "source": 1}
+    assert not rows(c, "SELECT * FROM mm_tracking")
+
+
+def test_alert_relevance_and_expiry():
+    from datetime import date, timedelta
+    from services.activity import notifications, snapshot
+
+    today = date.today()
+    o = dict(
+        id="42",
+        field="ילדים",
+        region="מרכז",
+        institution="מוסד",
+        status=1,
+        criteria='{"license":true}',
+        official="https://example.org/post",
+        checked=today,
+    )
+    p = dict(
+        fields=["ילדים"],
+        regions=["מרכז"],
+        certs=[],
+        skills=[],
+        gpa=None,
+        years=None,
+        israeli_license=True,
+    )
+    now = snapshot([o], today)
+    assert notifications({}, now, [o], {}, p) == [(o, "התאמה חדשה")]
+    assert not notifications(now, now, [o], {}, p)
+    assert not notifications({}, now, [o], {}, dict(p, regions=["צפון"]))
+    assert not notifications({}, now, [o], {}, dict(p, israeli_license=False))
+    expired = snapshot([o], today + timedelta(days=15))
+    assert notifications(now, expired, [o], {"42": {}}, p) == [
+        (o, "זמינות השתנתה · ממתין לאימות")
+    ]

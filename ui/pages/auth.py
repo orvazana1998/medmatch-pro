@@ -1,12 +1,14 @@
 import base64
 import html
 import json
+from secrets import token_hex
 
 import pandas as pd
 import streamlit as st
 
 from config import LOGO_PATH
 from services.accounts import ROLES, accounts, create, manage, validation
+from services.activity import event
 from services.personal import authenticate, rows
 from ui.components import _set_flash, logo_html, render_table
 
@@ -17,6 +19,7 @@ def logout():
     for key in (
         "staff_hospital",
         "candidate_nav",
+        "detail",
         "auth",
         "active_kind",
         "auth_digest",
@@ -93,7 +96,7 @@ def login(db, c):
         )
     with right:
         with st.container(border=True, key="loginbox"):
-            enter, join = st.tabs(["כניסה", "הרשמה"])
+            enter, join = st.tabs(["כניסה", "הרשמה · הצטרפות"])
             with enter, st.form("account_login", border=False):
                 st.subheader("כניסה לחשבון", anchor=False)
                 st.caption("כניסה אחת למועמדים, לנציגי בתי חולים ולמנהלים")
@@ -131,6 +134,8 @@ def login(db, c):
                             """SELECT digest,enabled,locked>NOW() AS blocked FROM mm_users WHERE email=%s""",
                             (email,),
                         )
+                        if session:
+                            event(c, session[0], session[1], "login")
                         db.commit()
                         if session:
                             S.auth = session
@@ -149,6 +154,9 @@ def login(db, c):
                 )
                 if kind == "hospital":
                     st.info("ההרשאה תופעל רק לאחר אימות על ידי מנהל המערכת.")
+                st.caption(
+                    "למדידת השימוש נשמרות פעולות בחשבון, כולל פתיחת פרטים ומעבר לאתר המקור. עדכונים אישיים מופעלים רק לפי בחירתך."
+                )
                 mail = st.text_input("דוא״ל להרשמה", max_chars=254)
                 pwd = st.text_input("סיסמה חדשה", type="password", max_chars=128)
                 err = validation(mail, pwd, True)
@@ -166,8 +174,14 @@ def login(db, c):
                     except ValueError as exc:
                         st.error(str(exc))
                     else:
+                        created = rows(
+                            c,
+                            "SELECT id FROM mm_users WHERE email=%s",
+                            (mail.strip().lower(),),
+                        )[0]
+                        event(c, created["id"], token_hex(16), "register")
                         db.commit()
-                        st.toast(
+                        st.success(
                             "החשבון נוצר. אפשר להתחבר."
                             if enabled
                             else "הבקשה נשמרה וממתינה לאישור מנהל",

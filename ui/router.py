@@ -7,6 +7,7 @@ import streamlit as st
 from services.db import DB_ERRORS, get_connection
 from services.personal import available, migrate, rows
 from ui.components import empty_state, render_flash
+from ui.engagement import directory
 from ui.pages.admin import admin
 from ui.pages.auth import header, login, logout
 from ui.pages.candidate import candidate, listing, search
@@ -37,7 +38,7 @@ def dispatch(db, c):
             f'<div id="positions" class="mm-title"><h2>תקנים שאומתו לאחרונה</h2><span class="mm-count">{len(items)}</span></div>',
             unsafe_allow_html=True,
         )
-        filtered = search(items)
+        filtered = search(items) if items else []
         if not filtered:
             empty_state(
                 "◌",
@@ -47,6 +48,7 @@ def dispatch(db, c):
         for o in filtered:
             with st.container(border=True, key="opening_" + str(o["id"])):
                 listing(o)
+        directory(catalog)
         return
     current = rows(
         c,
